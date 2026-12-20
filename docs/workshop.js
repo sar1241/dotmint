@@ -19,19 +19,20 @@
   const active=el=>el.getAttribute("aria-pressed")==="true";
   const isLeft=()=>cfg.direction==="left";
 
-  function showWorkshop(on) {
-    $("pixels").hidden=$("composer").hidden=$("pixel-nav").hidden=on;
-    $("workshop").hidden=$("rig-nav").hidden=!on;
-    pressed($("motion-tab"),on);
-    pressed($("pixel-tab"),!on);
-    if(on) {play(false); present();}
-    else fit();
+  function showTab(tab) {
+    const pixels=tab==="pixel", examples=tab==="motion";
+    $("pixels").hidden=$("composer").hidden=$("pixel-nav").hidden=$("creator-bridge").hidden=!pixels;
+    $("workshop").hidden=$("rig-nav").hidden=!examples;
+    $("creator").hidden=$("creator-nav").hidden=tab!=="creator";
+    for(const key of ["creator","pixel","motion"]) pressed($(key+"-tab"),key===tab);
+    if(pixels) fit();
+    else play(false);
+    if(examples) present();
   }
-  $("motion-tab").onclick=()=>showWorkshop(true);
-  $("pixel-tab").onclick=()=>showWorkshop(false);
+  for(const tab of ["creator","pixel","motion"]) $(tab+"-tab").onclick=()=>showTab(tab);
   $("to-pixel").onclick=()=>{
     load(result.doc,-1,true);
-    showWorkshop(false);
+    showTab("pixel");
     play(false);
     choose(frameNo,true);
     toast("도트 편집용 복사본입니다. 원래 모션은 그대로 유지돼요.");
@@ -584,6 +585,6 @@
   }
   pause(!running);
   sync();
-  showWorkshop(true);
+  showTab("creator");
   requestAnimationFrame(tick);
 })();

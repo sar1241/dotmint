@@ -1,8 +1,8 @@
 // Godot 4 SpriteFrames with a relative sheet path, usable in any project folder.
-function godotFrames(doc, rig, columns) {
+function godotFrames(doc, rig, columns, loopOverride) {
   const {name, frames} = doc;
   const w = frames[0].rows[0].length, h = frames[0].rows.length;
-  const loop = ["walk", "run", "idle"].includes(rig?.config?.motion);
+  const loop = loopOverride ?? ["walk", "run", "idle"].includes(rig?.config?.motion);
   const textures = frames.map((_, i) => {
     const x = (i % columns) * w, y = Math.floor(i / columns) * h;
     return `[sub_resource type="AtlasTexture" id="AtlasTexture_${i}"]

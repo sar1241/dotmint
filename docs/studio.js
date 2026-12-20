@@ -3,6 +3,20 @@
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
 const paths = {
+  save:"M4 3h13l4 4v14H3V3h1M7 3v6h9V3M7 21v-8h10v8",
+  image:"M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8h.5",
+  dice:"M5 3h14l2 2v14l-2 2H5l-2-2V5zM7.5 7.5h.5m8 0h.5M12 12h.5m-5 4.5h.5m8 0h.5",
+  prev:"M5 5v14M19 5 8 12l11 7z", next:"M19 5v14M5 5l11 7-11 7z",
+  flip:"M12 2v20M3 17l5-10v10zM21 17 16 7v10z",
+  joints:"M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 7v7m-8-3 8-2 8 2M6 21l6-7 6 7",
+  idle:"M12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4M6 14l1-5h10l1 5M12 9v6l-3 6M12 15l3 6",
+  walk:"M14 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4M5 13l2-4 6-1-2 6 5 3 1 5M11 14l-2 5-5 2M13 8l3 4h4",
+  run:"M17 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4M5 10l4-3 6 2-5 6 6 1-2 6M10 15l-4 4H2M15 9l2 3h5",
+  jump:"M12 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M4 4l3 6 5 1 5-1 3-6M12 11v5l-5 4M12 16l5 4",
+  sword:"M4 20l5-5M5 11l8 8M7 13 17 3h4v4L11 17",
+  swords:"M3 21l5-5m-4-3 7 7m-5-5L18 3h3v3L9 18M3 3h3l3 3-3 3-3-3zM21 21l-6-6m-2 5 7-7",
+  hurt:"M13 2 4 14h7l-1 8 10-13h-8z",
+  float:"M12 3v12M7 8l5-5 5 5M4 15q-4 2 0 4t16 0q4-2 0-4",
   tiles: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   close: "M6 6l12 12M6 18 18 6",
   sparkles: "m10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4zM19 2v6M16 5h6M20 17v4m-2-2h4",
@@ -69,7 +83,7 @@ const two = i => String(i).padStart(2, "0");
 const canvas = () => document.createElement("canvas");
 let sprite, preset, width, height, index, color;
 let undo = [], redo = [], tool = "pen", onion = false, stroke;
-let playing = false, last = 0, elapsed = 0, saved;
+let playing = false, last = 0, elapsed = 0, saved, pixelDocument = 0;
 const frame = () => sprite.frames[index];
 const drawing = $("drawing");
 
@@ -223,7 +237,7 @@ function historyButtons() {
   $("redo").disabled = !redo.length;
 }
 function snapshot() {
-  return { index, color, preset, data: structuredClone(sprite) };
+  return { index, color, preset, pixelDocument, data: structuredClone(sprite) };
 }
 function remember(before) {
   undo.push(before);
@@ -237,6 +251,8 @@ function restore(from, to) {
   play(false);
   to.push(snapshot());
   const previous = from.pop();
+  if (pixelDocument !== previous.pixelDocument) document.dispatchEvent(new Event("pixel-document"));
+  pixelDocument = previous.pixelDocument;
   sprite = previous.data;
   index = previous.index;
   color = previous.color;
@@ -256,6 +272,8 @@ function load(data, sample = -1, generated = false) {
   validate(data);
   if (generated) remember(snapshot());
   else if (sprite && dirty() && !confirm("저장하지 않은 변경 사항을 버리고 새 작업을 여시겠어요?")) return;
+  document.dispatchEvent(new Event("pixel-document"));
+  pixelDocument++;
   preset = sample;
   sprite = structuredClone(data);
   if (!generated) {

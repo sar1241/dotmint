@@ -34,7 +34,39 @@ def reject_invalid(page, selector):
     expect(toast).to_be_visible()
 
 
+def check_creator(page):
+    expect(page.locator("#creator")).to_be_visible()
+    page.fill("#character-brief", "은발에 푸른 망토를 입은 토끼 검사")
+    page.click("#make-character")
+    page.fill("#action-brief", "대검으로 묵직한 3단 콤보")
+    page.click("#make-action")
+    expect(page.locator("#creator-frames button")).to_have_count(40)
+    page.click("#contact-jumps button:first-child")
+    page.click("#tweak-frames")
+    page.click("#more")
+    page.click("#apply-frames")
+    with page.expect_download() as job:
+        page.click("#creator-save")
+    project = job.value.path().read_bytes()
+    assert "은발".encode() not in project, "Character prompts must stay out of project files"
+    page.click('[data-action="walk"]')
+    upload(page, "#creator-file", project)
+    expect(page.locator("#creator-frames button")).to_have_count(40)
+    with ZipFile(download(page, "#creator-export", '[data-output="game"]')) as archive:
+        assert archive.testzip() is None
+        assert all(any(n.endswith(ext) for n in archive.namelist())
+                   for ext in (".png", ".png.meta", ".tres", ".anim", ".sprite.json"))
+        name = next(n for n in archive.namelist() if n.endswith(".sprite.json"))
+        assert json.loads(archive.read(name)) == json.loads(project)["clips"]["combo"]["doc"]
+    png = download(page, "#creator-export", '[data-output="source"]').read_bytes()
+    page.set_input_files("#import-png-file", {"name": "hero.png", "mimeType": "image/png", "buffer": png})
+    page.click("#slice-import")
+    expect(page.locator('[data-action="idle"]')).to_have_attribute("aria-pressed", "true")
+
+
 def check_editors(page):
+    check_creator(page)
+    page.click("#motion-tab")
     combo = page.locator('#motion-list [data-value="combo"]')
     combo.click()
     page.click("#rig-play")
@@ -135,7 +167,7 @@ def check(html):
             browser.close()
             if errors:
                 raise AssertionError("\n".join(errors))
-    print("Offline Pages check passed: animation, JSON import/edit, combo, ZIP, PNG and GIF.")
+    print("Offline Pages check passed for character projects, animation, JSON, combo, game ZIP, PNG and GIF.")
 
 
 if __name__ == "__main__":

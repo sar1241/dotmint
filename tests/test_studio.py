@@ -51,7 +51,8 @@ class StudioTests(unittest.TestCase):
                     "poses.js", "actors.js", "heroes.js", "items.js", "spells.js", "package.js",
                     "battles.js", "generate.js", "composer.js", "review.js",
                     "tracks.js", "knight.js", "skeleton.js", "ranger.js", "oni.js", "rogue.js",
-                    "rigs.js", "rigbody.js", "weapons.js", "motion.js", "godot.js", "stages.js", "workshop.js"}:
+                    "rigs.js", "rigbody.js", "weapons.js", "motion.js", "godot.js", "stages.js", "workshop.js",
+                    "creator.css", "creator.js", "character.js", "animate.js", "png.js", "unity.js", "vista.js"}:
             route.fulfill(path=ROOT / "docs" / name)
         else:
             route.abort()

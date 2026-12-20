@@ -8,9 +8,10 @@
   <link rel="icon" href="data:,">
   <title>Dotmint · 도트 애니메이션 스튜디오</title>
   <!-- dotmint:public
-  <meta name="description" content="Dotmint에서 도트 캐릭터의 동작을 만들고 프레임별로 편집해 GIF, 스프라이트 시트, 게임용 ZIP으로 저장하세요. 프롬프트와 파일은 브라우저에서만 처리합니다.">
+  <meta name="description" content="Dotmint에서 캐릭터를 직접 그리거나 문장과 PNG로 만들고 동작을 입혀 프레임별로 편집해 GIF, 스프라이트 시트, 게임용 ZIP으로 저장하세요. 프롬프트와 파일은 브라우저에서만 처리합니다.">
   dotmint:end -->
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="creator.css">
 </head>
 <body>
   <header><div class="wrap bar">
@@ -24,10 +25,17 @@
       <strong>Dotmint</strong><span>SPRITE STUDIO</span>
     </div>
     <div id="studio-tabs" class="seg">
-      <button id="motion-tab" data-i="layers" aria-pressed="true">모션 스튜디오</button>
+      <button id="creator-tab" data-i="sparkles" aria-pressed="true">내 캐릭터</button>
       <button id="pixel-tab" data-i="pen" aria-pressed="false">도트 편집</button>
+      <button id="motion-tab" data-i="layers" aria-pressed="false">예제 5종</button>
     </div>
-    <nav id="rig-nav">
+    <nav id="creator-nav">
+      <button id="creator-open" data-i="folder" aria-label="열기" title="프로젝트, 스프라이트 또는 PNG 열기">열기</button>
+      <input id="creator-file" type="file" accept=".json,.png,application/json,image/png" hidden>
+      <button id="creator-save" data-i="save" aria-label="저장" title="내 캐릭터 프로젝트 저장">저장</button>
+      <button id="creator-export" class="primary" data-i="download">내보내기</button>
+    </nav>
+    <nav id="rig-nav" hidden>
       <button id="rig-open" data-i="folder" aria-label="모션 열기">모션 열기</button>
       <input id="rig-file" type="file" accept=".json,application/json" hidden>
       <button id="batch-open" data-i="tiles" aria-label="일괄 생성">일괄 생성</button>
@@ -41,7 +49,157 @@
       <button class="primary" id="export" data-i="download">내보내기</button>
     </nav>
   </div></header>
-  <section class="wrap" id="workshop" aria-label="모션 스튜디오">
+  <section class="wrap" id="creator" aria-label="내 캐릭터 애니메이션">
+    <section class="panel maker-side" id="character-panel">
+      <h2 data-i="sparkles">캐릭터 만들기<button class="icon flat" id="creator-help" aria-label="사용법" data-i="book" title="캐릭터 만드는 법"></button></h2>
+      <form id="character-form">
+        <textarea id="character-brief" maxlength="400" aria-label="외형 설명" placeholder="머리색, 의상, 귀와 소품을 적어 보세요" required>민트색 머리와 주황색 목도리를 한 여우 귀 모험가</textarea>
+        <div class="rig-line">
+          <button id="make-character" class="primary" data-i="sparkles">캐릭터 생성</button>
+          <button id="vary-character" type="button" data-i="dice" title="같은 설명으로 다른 모습 만들기" aria-label="다른 모습 만들기"></button>
+        </div>
+      </form>
+      <div id="looks" aria-label="외형 아이디어"></div>
+      <p class="maker-note">색과 의상, 특징을 조합해요. 설명과 그림은 브라우저 안에서만 처리해요.</p>
+      <div class="maker-or">또는</div>
+      <div class="source-choices">
+        <button id="creator-draw" data-i="pen">직접 그리기</button>
+        <button id="import-png" data-i="image">PNG · 시트 가져오기</button>
+        <input id="import-png-file" type="file" accept=".png,image/png" hidden>
+      </div>
+      <div class="base-art">
+        <canvas id="base-thumb" aria-label="캐릭터 원본"></canvas>
+        <div><b>기준 그림</b><output id="base-size"></output></div>
+        <button class="flat icon" id="edit-source" aria-label="기준 그림 수정" data-i="pen" title="기준 그림 수정"></button>
+      </div>
+    </section>
+
+    <section class="panel creator-scene">
+      <div class="rig-line scene-top">
+        <h1 id="creator-title"></h1><output id="clip-size"></output>
+        <div id="scene-choices" class="seg" aria-label="미리보기 배경">
+          <button data-scene="dusk" aria-pressed="true">노을</button>
+          <button data-scene="grove" aria-pressed="false">숲</button>
+          <button data-scene="clear" aria-pressed="false">투명</button>
+        </div>
+      </div>
+      <div id="vista" class="checks">
+        <canvas id="vista-sky" width="240" height="150" aria-hidden="true"></canvas>
+        <canvas id="vista-actor" aria-label="내 캐릭터 애니메이션 미리보기"></canvas>
+      </div>
+      <div class="rig-line transport">
+        <button class="icon flat" id="creator-prev" aria-label="이전 프레임" data-i="prev"></button>
+        <button class="icon primary" id="creator-play" aria-label="재생"></button>
+        <button class="icon flat" id="creator-next" aria-label="다음 프레임" data-i="next"></button>
+        <output id="creator-index"></output>
+        <input type="range" id="creator-scrub" min="0" aria-label="프레임 탐색">
+        <output id="creator-duration"></output>
+      </div>
+      <form id="action-form" class="rig-line">
+        <input id="action-brief" required maxlength="200" autocomplete="off" aria-label="동작 설명" placeholder="동작 입력 · 예) 대검으로 3단 콤보">
+        <button id="make-action" data-i="sparkles">동작 적용</button>
+      </form>
+    </section>
+
+    <section class="panel maker-side" id="action-panel">
+      <h2 data-i="sliders">동작 설정<button class="flat" id="creator-reset" title="이 동작의 설정과 프레임 수정을 초기화합니다">초기화</button></h2>
+      <div id="creator-actions">
+        <button data-action="idle" data-i="idle">대기</button>
+        <button data-action="walk" data-i="walk">걷기</button>
+        <button data-action="run" data-i="run">달리기</button>
+        <button data-action="jump" data-i="jump">점프</button>
+        <button data-action="slash" data-i="sword">베기</button>
+        <button data-action="combo" data-i="swords">3단 콤보</button>
+        <button data-action="hurt" data-i="hurt">피격</button>
+        <button data-action="float" data-i="float">부유</button>
+        <button data-action="custom" data-i="layers" hidden>가져온 동작</button>
+      </div>
+      <div class="rig-line equip">
+        <label for="creator-weapon">무기</label>
+        <select id="creator-weapon">
+          <option value="none">맨손</option><option value="sword">장검</option><option value="greatsword">대검</option>
+          <option value="dagger">단검</option><option value="spear">창</option><option value="hammer">망치</option>
+        </select>
+      </div>
+      <div class="maker-slider">
+        <label for="creator-speed">속도</label><output id="speed-view"></output>
+        <input id="creator-speed" type="range" min="50" max="200" step="5">
+      </div>
+      <div class="maker-slider">
+        <label for="creator-amount">동작 크기</label><output id="amount-view"></output>
+        <input id="creator-amount" type="range" min="50" max="150" step="5">
+      </div>
+      <div class="rig-line direction-line">
+        <button id="face-left" aria-pressed="false" data-i="flip" title="왼쪽을 향하도록 좌우 반전">좌우 반전</button>
+        <label><input id="creator-effects" type="checkbox"> 효과</label>
+      </div>
+      <button id="adjust-points" data-i="joints">관절 조정</button>
+    </section>
+
+    <section class="panel dopesheet" id="creator-timeline">
+      <div class="rig-line time-tools">
+        <h2 data-i="layers">타임라인</h2><output id="clip-count"></output>
+        <button class="icon flat" id="creator-undo" data-i="undo" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)"></button>
+        <button class="icon flat" id="creator-redo" data-i="redo" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)"></button>
+        <span id="edited-hint" hidden>수정본</span>
+        <div id="contact-jumps"></div>
+        <button id="tweak-frames" data-i="pen">프레임 다듬기</button>
+      </div>
+      <div id="creator-frames"></div>
+    </section>
+  </section>
+  <section id="creator-bridge" class="wrap rig-line" hidden>
+    <span id="bridge-info"></span>
+    <button id="use-pixel" data-i="sparkles">이 그림으로 움직이기</button>
+    <button id="apply-frames" class="primary" data-i="layers" hidden>수정한 동작 적용</button>
+  </section>
+  <dialog id="creator-guide">
+    <h2>내 캐릭터로 시작하기</h2>
+    <p>색, 머리, 의상, 동물 귀와 장식을 적어 보세요. 한글과 영어 단어에 맞춰 부품과 색을 조합합니다. 주사위로 다른 모습도 시도할 수 있어요.</p>
+    <p><strong>직접 그리기</strong>로 32×32 캔버스를 열거나 투명 PNG를 가져오세요. 오른쪽을 보는 두 발 캐릭터가 가장 잘 맞아요. 동물이나 소품에는 부유를 추천해요.</p>
+    <p>동작을 고르거나 <strong>대검으로 묵직한 3단 콤보</strong>처럼 입력하세요. 관절 조정에서 손과 발을 맞추고, 프레임 다듬기에서 도트를 고친 뒤 수정한 동작을 적용하세요.</p>
+    <p><strong>저장</strong>으로 기준 그림과 모든 동작 설정 및 수정본을 보관하세요. <strong>열기</strong>는 .dotmint.json, .sprite.json, PNG를 지원해요. 새로고침하면 저장하지 않은 작업이 사라져요.</p>
+    <p class="keys">Space 재생 · ← → 한 장씩 이동 · Ctrl / ⌘ Z 실행 취소</p>
+    <footer><button data-close class="primary">확인</button></footer>
+  </dialog>
+  <dialog id="joint-editor">
+    <h2>관절 조정</h2>
+    <p>점을 드래그하거나 부위를 고른 뒤 그림을 누르세요. 좌표는 기준 그림의 왼쪽 위에서 시작해요.</p>
+    <div class="joint-grid">
+      <div class="checks"><canvas id="joint-canvas" aria-label="관절 위치를 바꿀 기준 그림"></canvas></div>
+      <div>
+        <div id="joint-list"></div>
+        <div class="size"><label>X<input id="joint-x" type="number" min="0"></label><label>Y<input id="joint-y" type="number" min="0"></label></div>
+      </div>
+    </div>
+    <footer><button id="auto-joints" data-i="cross">자동 감지</button><button data-close>취소</button><button id="apply-points" class="primary">적용</button></footer>
+  </dialog>
+  <dialog id="slice-dialog">
+    <h2>PNG · 스프라이트 시트</h2>
+    <div id="slice-view" class="checks"><canvas id="slice-preview"></canvas><canvas id="slice-thumb" aria-label="선택한 기준 그림"></canvas></div>
+    <p id="slice-info"></p>
+    <div class="size"><label>한 칸 가로<input id="slice-width" type="number" min="1" max="128"></label><label>한 칸 세로<input id="slice-height" type="number" min="1" max="128"></label><label>시간 (ms)<input id="slice-ms" type="number" min="20" max="5000" step="10"></label></div>
+    <div class="size"><label>칸 사이<input id="slice-gap" type="number" min="0"></label><label>테두리<input id="slice-margin" type="number" min="0"></label><label>기준 프레임<input id="slice-index" type="number" min="1"></label></div>
+    <label class="rig-line"><input id="slice-skip" type="checkbox">빈 칸 건너뛰기</label>
+    <p id="slice-result" role="status"></p>
+    <footer><button data-close>취소</button><button id="slice-single">한 장만</button><button class="primary" id="slice-import">가져오기</button></footer>
+  </dialog>
+  <dialog id="creator-formats">
+    <h2>동작 내보내기</h2>
+    <p id="creator-summary"></p>
+    <div class="formats">
+      <button data-output="game" data-i="box">현재 동작 ZIP <b>Unity · Godot 4</b></button>
+      <button data-output="bundle" data-i="box">동작 8종 ZIP <b>Unity · Godot 4</b></button>
+      <button data-output="gif" data-i="play">반복 애니메이션 <b>GIF · 8×</b></button>
+      <button data-output="sheet" data-i="layers">투명 시트 <b>PNG · 1×</b></button>
+      <button data-output="frame" data-i="image">현재 프레임 <b>PNG · 1×</b></button>
+      <button data-output="source" data-i="pen">기준 그림 <b>PNG · 1×</b></button>
+      <button data-output="json" data-i="code">현재 동작 원본 <b>.sprite.json</b></button>
+    </div>
+    <p>동작 8종은 대기부터 부유까지 수정본을 포함해 묶어요. 가져온 동작은 현재 동작 ZIP으로 받으세요. 배경과 그림자는 미리보기 전용이에요.</p>
+    <footer><button data-close>닫기</button></footer>
+  </dialog>
+  <section class="wrap" id="workshop" hidden aria-label="모션 스튜디오">
     <section class="panel rig-side cast">
       <h2 data-i="box">캐릭터 <button class="flat" id="lineup-open">동작 비교</button></h2>
       <div id="roster"></div>
@@ -373,5 +531,11 @@
   <script src="godot.js"></script>
   <script src="stages.js"></script>
   <script src="workshop.js"></script>
+  <script src="unity.js"></script>
+  <script src="character.js"></script>
+  <script src="animate.js"></script>
+  <script src="png.js"></script>
+  <script src="vista.js"></script>
+  <script src="creator.js"></script>
 </body>
 </html>
