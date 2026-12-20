@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dotmint · 도트 애니메이션"
+  short_description: "자연스럽게 움직이는 픽셀 캐릭터와 투명 스프라이트 시트를 그립니다"
+  default_prompt: "Use $pixel-sprite to create a 24×24 original character with a natural eight-frame walk cycle. Check foot placement, weight and the loop seam. Export an editable source, PNG sheet and GIF."

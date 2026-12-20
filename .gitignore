@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+out/
+dist/
+.DS_Store
+
+# Local credentials and private configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+id_rsa
+id_ed25519

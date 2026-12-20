@@ -1,0 +1,75 @@
+{
+  "name": "puddle",
+  "sheet": "puddle.png",
+  "width": 192,
+  "height": 24,
+  "columns": 8,
+  "rows": 1,
+  "duration_ms": 800,
+  "frames": [
+    {
+      "file": "frames/puddle-00.png",
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 100
+    },
+    {
+      "file": "frames/puddle-01.png",
+      "x": 24,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 110
+    },
+    {
+      "file": "frames/puddle-02.png",
+      "x": 48,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 100
+    },
+    {
+      "file": "frames/puddle-03.png",
+      "x": 72,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 90
+    },
+    {
+      "file": "frames/puddle-04.png",
+      "x": 96,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 100
+    },
+    {
+      "file": "frames/puddle-05.png",
+      "x": 120,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 110
+    },
+    {
+      "file": "frames/puddle-06.png",
+      "x": 144,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 100
+    },
+    {
+      "file": "frames/puddle-07.png",
+      "x": 168,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "ms": 90
+    }
+  ]
+}
