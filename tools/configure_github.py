@@ -41,14 +41,17 @@ def protect(branch, apply):
             ready = any(r["app"]["id"] == 15368 and r["name"] == "check" and
                         r["conclusion"] == "success" for r in runs)
         else:
-            statuses = api("/commits/gh-pages/status")["statuses"]
-            ready = any(s["context"] == "dotmint-pages-artifact" and s["state"] == "success"
-                        and s["creator"]["login"] == "github-actions[bot]" for s in statuses)
+            # The combined status endpoint omits creators. This list includes
+            # the publisher and returns statuses in reverse chronological order.
+            latest = next((s for s in api("/commits/gh-pages/statuses")
+                           if s["context"] == "dotmint-pages-artifact"), {})
+            ready = (latest.get("state") == "success" and
+                     (latest.get("creator") or {}).get("login") == "github-actions[bot]")
         if not ready:
             raise RuntimeError(f"{branch}의 최신 검사 성공을 확인한 뒤 다시 실행하세요.")
         existing = [api("/rulesets", "POST", policy)]
     if len(existing) != 1:
-        raise RuntimeError(f"{branch} 규칙 세트를 확인하세요.")
+        raise RuntimeError("규칙 세트를 확인하세요.")
     active = api("/rules/branches/" + branch)
     rules = {r["type"]: r.get("parameters", {}) for r in active if r.get("ruleset_id") == existing[0]["id"]}
     for expected in policy["rules"]:
