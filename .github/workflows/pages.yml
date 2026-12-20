@@ -128,17 +128,28 @@ jobs:
           echo "$EXPECTED  checked.html" | sha256sum --check --strict -
           repo="repos/$GITHUB_REPOSITORY"
           gh api "$repo/pages" | jq -e '.build_type == "legacy" and .source.branch == "gh-pages" and .source.path == "/"' >/dev/null
-          gh api "$repo/git/trees/gh-pages" > tree.json
+          revision=$(gh api "$repo/git/ref/heads/gh-pages" --jq .object.sha)
+          gh api "$repo/git/trees/$revision" > tree.json
           jq -e '(.truncated == false) and ([.tree[].path] == [".nojekyll", "index.html"])
             and (.tree[0].size == 0) and all(.tree[]; .type == "blob" and .mode == "100644")' tree.json >/dev/null
           previous=$(jq -r '.tree[1].sha' tree.json)
           test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           if [ "$(git hash-object checked.html)" != "$previous" ]; then
-            jq -n --rawfile html checked.html --arg previous "$previous" --arg sha "${GITHUB_SHA:0:12}" \
+            revision=$(jq -n --rawfile html checked.html --arg previous "$previous" --arg sha "${GITHUB_SHA:0:12}" \
               '{branch:"gh-pages", message:("Publish tested editor " + $sha), sha:$previous,
-                content:($html | @base64)}' | gh api --method PUT "$repo/contents/index.html" --input - --silent
+                content:($html | @base64)}' | gh api --method PUT "$repo/contents/index.html" --input - --jq .commit.sha)
           fi
-          # GITHUB_TOKEN pushes do not automatically start a Pages build.
+          # The Contents API can already have queued a build. Only request one
+          # explicitly if this revision is still missing or a build failed.
+          for delay in 0 2 5; do
+            sleep "$delay"
+            if gh api "$repo/pages/builds/latest" | jq -e --arg rev "$revision" \
+              '.commit == $rev and (.status == "built" or .status == "building" or .status == "queued")' >/dev/null; then
+              echo "GitHub Pages already has a build for $revision"
+              exit 0
+            fi
+          done
+          test "$(gh api "$repo/git/ref/heads/gh-pages" --jq .object.sha)" = "$revision"
           gh api --method POST "$repo/pages/builds" --silent
 
   verify:
