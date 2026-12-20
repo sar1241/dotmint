@@ -179,6 +179,24 @@ python3 -m unittest discover -s tests -v
 
 모션 엔진과 브라우저 GIF 인코더 테스트에는 Node.js 18 이상이 필요합니다. 편집기 동작 테스트를 실행하려면 가상환경에서 `python3 -m pip install playwright` 후 `python3 -m playwright install chromium`을 실행하세요. 해당 도구가 없으면 관련 테스트는 건너뜁니다.
 
+### 커밋 전 개인정보 검사
+
+저장소를 새로 복제했다면 커밋에 사용할 Python 3 환경에서 한 번 실행하세요. [GitHub 이메일 설정](https://github.com/settings/emails)에서 본인의 비공개용 주소를 복사해 마지막 줄의 따옴표 안에 넣으세요. 이미 Git에서 해당 주소를 쓴다면 마지막 줄은 생략합니다.
+
+```sh
+python3 -m pip install -r skills/pixel-sprite/requirements.txt
+python3 tools/install_hooks.py
+git config --local user.email "GitHub에서 복사한 비공개용 주소"
+```
+
+설치 프로그램은 이 저장소에만 [Git 훅](.githooks)을 연결합니다. 기존 훅이 있으면 덮어쓰지 않고 중단합니다. Gitleaks가 없으면 지원하는 환경에서 공식 배포 파일을 내려받아 SHA-256을 확인한 뒤 Git 내부 폴더에 설치합니다.
+
+- 커밋할 때 [검사 도구](tools/check_commit.py)가 Git에 추가한 파일 내용과 경로, PNG·GIF 메타데이터, 커밋 메시지, 작성자와 커미터 정보를 로컬에서 확인합니다. 일부 변경만 추가한 경우에도 실제 커밋될 버전을 검사합니다.
+- 이메일, 휴대전화 번호, 주민등록번호, API 키와 토큰 등의 패턴이나 `.env` 같은 비공개 설정 파일이 발견되면 커밋을 중단합니다. 작성자와 커미터의 이메일은 GitHub의 `users.noreply.github.com` 주소만 허용합니다. 검사 도구가 실행되지 않아도 커밋을 중단합니다.
+- 차단되면 `git diff --cached`로 확인한 뒤 민감한 내용을 지우고 다시 `git add` 하세요. 개인 설정 파일은 `git restore --staged -- 파일명`으로 커밋 대상에서 제외하세요.
+
+GitHub 웹 편집, 훅을 설치하지 않은 복제본, `--no-verify`로 훅을 건너뛴 커밋에는 이 보호가 적용되지 않습니다. 자동 검사로 모든 개인정보를 식별할 수는 없습니다. 푸시 후 GitHub Actions에서는 배포 전에 다시 검사합니다.
+
 ### 공개 편집기 자동 배포
 
 편집기 원본은 `docs/`에서 수정합니다. [GitHub Actions 설정](.github/workflows/pages.yml)에 따라 `main`으로 보내는 풀 리퀘스트는 검사만 실행합니다. 공개 저장소의 `main`에 변경이 반영되면 같은 검사를 통과한 파일을 GitHub Pages에 배포합니다. 검사에 실패하면 이전 사이트가 유지됩니다. GitHub가 제공하는 일회성 작업 토큰을 사용하며 별도의 개인 액세스 토큰을 등록할 필요가 없습니다.

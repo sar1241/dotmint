@@ -1,10 +1,13 @@
 """Deployment gates must fail closed and leave local-only features intact."""
+import io
 from pathlib import Path
 import tempfile
 import unittest
 
+from PIL import Image
+
 from tools.build import bundle, select_target
-from tools.check_public import check_html, check_release, scan
+from tools.check_public import check_contents, check_html, check_release, scan
 from tools.public_policy import add_policy
 
 
@@ -39,6 +42,17 @@ class PublicBuildTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 scan(sample)
             self.assertNotIn(sample, str(caught.exception))
+
+    def test_metadata_on_a_later_gif_frame(self):
+        buf = io.BytesIO()
+        frames = [Image.new("RGB", (2, 2), color) for color in ("red", "blue")]
+        frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=40)
+        data = buf.getvalue()
+        check_contents("motion.gif", data)
+        # Insert a comment extension immediately before the second frame.
+        pos = data.rindex(b"!\xf9")
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            check_contents("motion.gif", data[:pos] + b"!\xfe\x04test\0" + data[pos:])
 
     def test_only_two_plain_files_can_ship(self):
         with tempfile.TemporaryDirectory() as folder:

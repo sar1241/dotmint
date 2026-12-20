@@ -9,7 +9,7 @@ import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageSequence
 
 if __package__:
     from .public_policy import policy
@@ -19,11 +19,12 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = {
     "email": r"[\w.%+-]{1,64}@[\w.-]{1,255}\.[a-zA-Z]{2,}\b",
-    "phone": r"(?<!\d)(?:\+82[ -]?|0)1[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)",
+    "phone": r"(?<!\d)(?:\+82[. -]?|0)1[016789][. -]?\d{3,4}[. -]?\d{4}(?!\d)",
     "personal ID": r"(?<!\d)\d{2}(?:0[1-9]|1[012])(?:0[1-9]|[12]\d|3[01])-[1-8]\d{6}(?!\d)",
     "credentials": r"sk-[\w-]{20,}|gh[pousr]_[\w-]{24,}|github_pat_\w{30,}|(?:AKIA|ASIA)[A-Z0-9]{16}|"
                    r"-----BEGIN [\w ]*PRIVATE KEY-----|Bearer [\w.-]{20,}|AIza[\w-]{35}|xox[baprs]-[\w-]{20,}",
     "embedded credential": r"""(?i)https?://[^\s/]+:[^\s/]+@|\b(?:password|api[_-]?key|token|secret)["']?\s*[:=]\s*["'][^"'\n]{10,}["']""",
+    "assigned credential": r"""(?i)\b(?:\w+_)?(?:password|passphrase|api[_-]?key|access[_-]?token|secret[_-]?key|client[_-]?secret)["']?\s*[:=]\s*["']?[a-z0-9_+/.-]{10,}""",
     "personal directory": r"(?i)(?:/Users/|/home/|C:\\Users\\|/workspace/)[\w.-]+",
 }
 OFFLINE = {
@@ -51,9 +52,24 @@ def scan(text, *, offline=True):
 
 def check_image(stream):
     with Image.open(stream, formats=["PNG", "GIF"]) as image:
-        require(not image.getexif() and not getattr(image, "text", {}) and
-                not {"comment", "xmp", "exif"}.intersection(image.info), "Image contains metadata")
-        image.load()
+        for frame in ImageSequence.Iterator(image):
+            frame.load()
+            require(not frame.getexif() and not getattr(frame, "text", {}) and
+                    not {"comment", "xmp", "exif"}.intersection(frame.info), "Image contains metadata")
+
+
+def check_path(name):
+    scan(name, offline=False)
+    require(not re.search(r"(^|/)(?:\.env(?:\..*)?|\.npmrc|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx))$", name, re.I),
+            "Remove private configuration files from source control")
+
+
+def check_contents(name, data):
+    if Path(name).suffix.lower() in {".png", ".gif"}:
+        check_image(io.BytesIO(data))
+    else:
+        require(b"\0" not in data, "Unsupported binary content")
+        scan(data.decode("utf8"), offline=False)
 
 
 def check_sources():
@@ -61,16 +77,8 @@ def check_sources():
     for name in filter(None, paths):
         path = ROOT / name
         require(not path.is_symlink() and path.is_file(), "Unexpected tracked file type")
-        require(not re.search(r"(^|/)(?:\.env(?:\..*)?|\.npmrc|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx))$", name, re.I),
-                "Remove private configuration files from source control")
-        try:
-            scan(name, offline=False)
-            if path.suffix.lower() in {".png", ".gif"}:
-                check_image(path)
-            else:
-                scan(path.read_text("utf8"), offline=False)
-        except ValueError as exc:
-            raise ValueError(f"Tracked file did not pass privacy checks ({exc})") from None
+        check_path(name)
+        check_contents(name, path.read_bytes())
 
 
 class Document(HTMLParser):
