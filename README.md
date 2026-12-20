@@ -181,14 +181,15 @@ python3 -m unittest discover -s tests -v
 
 ### 공개 편집기 자동 배포
 
-편집기 원본은 `docs/`에서 수정합니다. [GitHub Actions 설정](.github/workflows/pages.yml)에 따라 `main`으로 보내는 풀 리퀘스트는 검사만 실행합니다. 공개 저장소의 `main`에 변경이 반영되면 같은 검사를 통과한 파일을 GitHub Pages에 배포합니다. 검사에 실패하면 이전 사이트가 유지됩니다. Pages의 배포 소스는 **GitHub Actions**로 설정합니다. 저장소 간 쓰기 토큰은 필요하지 않습니다.
+편집기 원본은 `docs/`에서 수정합니다. [GitHub Actions 설정](.github/workflows/pages.yml)에 따라 `main`으로 보내는 풀 리퀘스트는 검사만 실행합니다. 공개 저장소의 `main`에 변경이 반영되면 같은 검사를 통과한 파일을 GitHub Pages에 배포합니다. 검사에 실패하면 이전 사이트가 유지됩니다. GitHub가 제공하는 일회성 작업 토큰을 사용하며 별도의 개인 액세스 토큰을 등록할 필요가 없습니다.
 
 - 공개판에는 서버 호출, 키 입력, 온라인 AI 생성 기능이 없습니다. `docs/`에서 로컬 전용 코드와 공개 전용 코드가 갈리는 부분은 `dotmint:local`, `dotmint:public`, `dotmint:end` 주석으로 구분합니다.
 - `tools/build_public.py`가 편집기를 한 파일로 묶고 인라인 스크립트와 스타일의 해시를 계산합니다. `dist/public/`에는 `index.html`과 빈 `.nojekyll`만 들어갑니다.
 - GitHub Actions는 체크섬을 검증한 Gitleaks로 Git 이력과 최종 배포 폴더에서 인증 정보를 찾습니다.
 - `tools/check_public.py`는 Git 추적 파일의 개인정보·인증 정보 패턴과 이미지 메타데이터를 점검합니다. 공개 HTML에서는 압축된 모션, 외부 통신, 위험한 스크립트 사용, 콘텐츠 보안 정책과 파일 목록을 추가로 확인합니다.
 - `tools/check_public_browser.py`는 네트워크를 차단한 Chromium에서 애니메이션, JSON 열기와 편집, 프롬프트 생성, GIF·PNG·ZIP 내보내기를 확인합니다.
-- 빌드 작업은 저장소 읽기 권한만 사용합니다. 별도 배포 작업에서 최신 `main` 커밋인지 확인하고 검사한 결과물만 게시합니다. 배포 후에는 실제 사이트의 HTML과 검사한 파일의 SHA-256을 비교합니다.
+- 빌드 작업은 읽기 권한만 사용합니다. 별도 배포 작업에서 최신 `main` 커밋인지 확인하고 검사한 결과물만 게시합니다. 배포 후에는 실제 사이트의 HTML과 검사한 파일의 SHA-256을 비교합니다.
+- Pages 소스가 `gh-pages` 브랜치의 루트이면 검사한 `index.html`만 해당 브랜치에 복사하고 Pages 빌드를 요청합니다. 이 브랜치는 게시용이므로 직접 편집하지 마세요. Pages 소스가 **GitHub Actions**이면 `github-pages` 환경에서 `main`의 배포를 허용해야 하며, 검사한 파일을 바로 게시합니다.
 
 **공개 전에 확인할 사항** — GitHub에 푸시하면 Pages 검사가 끝나기 전에도 공개 저장소의 코드와 커밋 작성자 정보가 보입니다. 개인 이메일을 숨기려면 GitHub 이메일 설정의 비공개 주소를 Git 작성자 정보에 사용하세요. API 키나 개인 파일은 저장소에 넣지 마세요. 자동 검사는 알려진 패턴을 찾으므로 변경 내용도 직접 검토하세요.
 
