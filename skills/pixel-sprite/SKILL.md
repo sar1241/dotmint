@@ -48,7 +48,7 @@ description: "Draw and animate original pixel art with hand-posed frames, timing
 
 ## 3. 렌더링하고 움직임을 검사한다
 
-Python 3.10 이상을 사용한다. Pillow가 없으면 작업용 가상환경에 `python3 -m pip install -r "$SKILL/requirements.txt"`로 설치한다. 아래는 이름이 `fox`일 때의 예다.
+Python 3.11 이상을 사용한다. 작업용 가상환경에 `python3 -m pip install -r "$SKILL/requirements.txt"`로 설치한다. 아래는 이름이 `fox`일 때의 예다.
 
 ```sh
 python3 "$SKILL/scripts/render.py" fox.sprite.json --check

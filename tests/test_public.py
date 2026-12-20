@@ -19,6 +19,10 @@ class PublicBuildTests(unittest.TestCase):
 
     def test_public_and_local_builds(self):
         check_html(self.html)
+        notice = (Path(__file__).resolve().parents[1] / "LICENSE").read_text("utf8").strip()
+        for html in (self.html, bundle()):
+            self.assertIn(notice, html)
+            self.assertIn("CC0 1.0", html)
         self.assertIn("/api/generate", bundle())
         self.assertNotIn("/api/", self.html)
         self.assertNotIn("dotmint:local", self.html)

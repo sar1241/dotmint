@@ -47,15 +47,29 @@ class GitPrivacyTests(unittest.TestCase):
     def git(self, *args, reject=False, **env):
         result = subprocess.run(["git", *args], cwd=self.root, env={**self.env, **env},
                                 capture_output=True, timeout=30)
-        # Avoid printing subprocess output even when redaction itself regresses.
-        output = result.stdout + result.stderr
-        self.assertFalse(any(value.encode() in output for value in (EMAIL, PHONE, KEY, GITLAB, ASSIGNMENT)),
-                         "Git or a hook echoed a private value")
+        self.assert_redacted(result)
         if reject:
             self.assertGreater(result.returncode, 0, "Expected the hook to reject this commit")
         else:
             self.assertEqual(result.returncode, 0, f"git {args[0]} failed")
         return result.stdout
+
+    def assert_redacted(self, result):
+        # Avoid printing subprocess output even when redaction itself regresses.
+        output = result.stdout + result.stderr
+        self.assertFalse(any(value.encode() in output for value in (EMAIL, PHONE, KEY, GITLAB, ASSIGNMENT)),
+                         "Git or a privacy check echoed a private value")
+
+    def metadata_commit(self, message="Add note", parent=None, **env):
+        tree = self.git("write-tree").strip().decode()
+        parents = ["-p", parent] if parent else []
+        return self.git("commit-tree", tree, *parents, "-m", message, **env).strip().decode()
+
+    def history(self, revision, *, reject=False):
+        result = subprocess.run(["python3", "tools/check_commit.py", "--history", revision],
+                                cwd=self.root, env=self.env, capture_output=True, timeout=30)
+        self.assert_redacted(result)
+        self.assertEqual(result.returncode, 1 if reject else 0)
 
     def stage(self, text, name="note.txt"):
         path = self.root / name
@@ -93,6 +107,37 @@ class GitPrivacyTests(unittest.TestCase):
                 self.git("commit", "-m", "Add note", reject=True, **{role: EMAIL})
         self.assertEqual(self.git("rev-list", "--count", "--all").strip(), b"0")
         self.git("commit", "-m", "Add note")
+
+    def test_history_range_uses_stored_identities_without_local_config(self):
+        base = self.metadata_commit(message="Contact " + EMAIL)
+        tip = base
+        for bot in ("github-actions", "dependabot"):
+            bot_name = bot + "[bot]"
+            masked = "123+" + bot_name + "@" + "users.noreply.github.com"
+            tip = self.metadata_commit(
+                parent=tip, message=f"Update\n\nCo-authored-by: {bot_name} <{masked}>",
+                GIT_AUTHOR_NAME=bot_name, GIT_AUTHOR_EMAIL=masked,
+                GIT_COMMITTER_NAME="GitHub", GIT_COMMITTER_EMAIL="noreply" + "@" + "github.com")
+        self.git("update-ref", "HEAD", tip)
+        self.git("config", "--unset", "user.name")
+        self.git("config", "--unset", "user.email")
+        self.git("config", "user.useConfigOnly", "true")
+        self.history(base + "..HEAD")
+        self.history("HEAD", reject=True)
+        self.history("missing-revision", reject=True)
+
+    def test_history_checks_both_identities_and_complete_message(self):
+        base = self.metadata_commit()
+        self.history(base)
+        system_address = "noreply" + "@" + "github.com"
+        for field, value in (("GIT_AUTHOR_EMAIL", EMAIL), ("GIT_COMMITTER_EMAIL", EMAIL),
+                             ("GIT_AUTHOR_NAME", PHONE), ("GIT_COMMITTER_NAME", GITLAB),
+                             ("GIT_AUTHOR_EMAIL", system_address), ("GIT_COMMITTER_EMAIL", system_address),
+                             ("message", "Update\n\n" + GITLAB)):
+            with self.subTest(field=field):
+                bad = self.metadata_commit(parent=base, **{field: value})
+                tip = self.metadata_commit(parent=bad)
+                self.history(base + ".." + tip, reject=True)
 
     @unittest.skipIf(os.name == "nt", "Shell scanner fixture requires POSIX")
     def test_scanner_failure_blocks_commit(self):

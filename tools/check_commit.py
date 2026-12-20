@@ -1,4 +1,4 @@
-"""Inspect Git's proposed commit, including partial and path-limited commits."""
+"""Inspect a proposed commit or the metadata of commits in a Git revision range."""
 import argparse
 import os
 from pathlib import Path
@@ -15,6 +15,9 @@ except ImportError:
 
 class Rejected(Exception):
     """Only safe, fixed descriptions belong in hook diagnostics."""
+
+
+MASKED = r"(?:[0-9]+\+)?(?:[A-Za-z0-9-]+|(?:github-actions|dependabot)\[bot\])@users\.noreply\.github\.com"
 
 
 def git(*args):
@@ -44,24 +47,25 @@ def secrets(exe, data, label):
         raise Rejected("Gitleaks 검사에 실패했습니다. 설치와 설정을 확인하세요.")
 
 
-def identity(exe):
-    for role, label in (("AUTHOR", "작성자"), ("COMMITTER", "커미터")):
-        raw = git("var", f"GIT_{role}_IDENT").decode().strip()
-        name, sep, rest = raw.partition(" <")
-        address = rest.partition(">")[0]
-        if not sep or not re.fullmatch(
-            r"(?:[0-9]+\+)?[a-zA-Z0-9-]+@users\.noreply\.github\.com", address
-        ):
-            raise Rejected(f"{label} 이메일을 GitHub 설정의 비공개용 noreply 주소로 지정하세요.")
-        try:
-            scan(name, offline=False)
-        except ValueError:
-            raise Rejected(f"{label} 이름에 개인정보 또는 인증 정보가 있습니다.") from None
-        secrets(exe, name.encode(), f"{label} 이름")
+def check_identity(exe, role, raw, *, history=False):
+    label = "작성자" if role == "author" else "커미터"
+    match = re.fullmatch(r"([^<>\n]+) <([^<>\n]+)> -?[0-9]+ [+-][0-9]{4}", raw.decode())
+    if not match or not match[1].strip():
+        raise Rejected(f"{label} 정보를 읽을 수 없습니다.")
+    name, address = match.groups()
+    system = history and role == "committer" and name == "GitHub" and address == "noreply" + "@" + "github.com"
+    if not system and not re.fullmatch(MASKED, address):
+        raise Rejected(f"{label} 이메일을 GitHub 설정의 비공개용 noreply 주소로 지정하세요.")
+    try:
+        scan(name, offline=False)
+    except ValueError:
+        raise Rejected(f"{label} 이름에 개인정보 또는 인증 정보가 있습니다.") from None
+    secrets(exe, name.encode(), f"{label} 이름")
 
 
 def check_index(exe):
-    identity(exe)
+    for role in ("author", "committer"):
+        check_identity(exe, role, git("var", f"GIT_{role.upper()}_IDENT").rstrip(b"\n"))
     records = git("diff", "--cached", "--raw", "--no-abbrev", "--no-renames",
                   "--no-ext-diff", "--diff-filter=ACMT", "-z").split(b"\0")
     if records.pop() or len(records) % 2:
@@ -85,25 +89,52 @@ def check_index(exe):
         secrets(exe, path + b"\n" + data, label)
 
 
-def check_message(exe, filename):
-    data = filename.read_bytes()
+def check_message(exe, data):
     try:
         # Allow GitHub's masked address on sign-off and co-author lines.
-        text = re.sub(r"<(?:[0-9]+\+)?[a-zA-Z0-9-]+@users\.noreply\.github\.com>", "", data.decode())
+        text = re.sub(f"<{MASKED}>", "", data.decode())
         scan(text, offline=False)
     except ValueError:
         raise Rejected("커밋 메시지에 개인정보 또는 인증 정보가 있습니다.") from None
     secrets(exe, data, "커밋 메시지")
 
 
+def check_history(exe, revision):
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+        raise Rejected("전체 Git 이력을 가져온 뒤 다시 검사하세요.")
+    commits = git("rev-list", "--end-of-options", revision, "--").splitlines()
+    for number, oid in enumerate(commits, 1):
+        # Inspect original headers without mailmap substitution, local user
+        # configuration, or a pretty-print format that could truncate a message.
+        raw = git("cat-file", "commit", oid.decode("ascii"))
+        headers, sep, message = raw.partition(b"\n\n")
+        if not sep or b"\0" in raw:
+            raise Rejected("커밋 정보를 읽을 수 없습니다.")
+        try:
+            for role in ("author", "committer"):
+                prefix = role.encode() + b" "
+                fields = [line[len(prefix):] for line in headers.split(b"\n") if line.startswith(prefix)]
+                if len(fields) != 1:
+                    raise Rejected("작성자 또는 커미터 정보를 읽을 수 없습니다.")
+                check_identity(exe, role, fields[0], history=True)
+            check_message(exe, message)
+        except Rejected as error:
+            raise Rejected(f"검사 대상 중 {number}번째 커밋 · {error}") from None
+    print(f"Checked metadata of {len(commits)} commits.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--message", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--message", type=Path)
+    mode.add_argument("--history", metavar="REV", help="Inspect Git history, e.g. HEAD or BASE..HEAD")
     args = parser.parse_args()
     try:
         exe = scanner()
-        if args.message:
-            check_message(exe, args.message)
+        if args.history is not None:
+            check_history(exe, args.history)
+        elif args.message:
+            check_message(exe, args.message.read_bytes())
         else:
             check_index(exe)
     except Rejected as error:

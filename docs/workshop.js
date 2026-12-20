@@ -515,7 +515,8 @@
     const {doc,rig}=result;
     try {
       download(await make(doc,rig),suffix,doc.name);
-      if(suffix!==".gif") savedSettings=JSON.stringify(rig.config);
+      // A game ZIP deliberately omits edits outside the current clip.
+      if(suffix===".motion.json") savedSettings=JSON.stringify(rig.config);
     }
     catch(error) {toast(error.message);}
   }
@@ -566,7 +567,6 @@
       const blob=await motionPackage(jobs,E.render,progress,batch.signal);
       download(blob,".zip","dotmint-"+slug+"-"+jobs.length);
       modal.close();
-      if(choice!=="roster") savedSettings=JSON.stringify(cfg);
       toast(jobs.length+"개를 ZIP으로 내보냈어요.");
     } catch(error) {
       if(batch.signal.aborted) modal.close();

@@ -39,19 +39,33 @@ jobs:
           echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum --check --strict -
           mkdir -p "$RUNNER_TEMP/dotmint-bin"
           tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/dotmint-bin" gitleaks
-          "$RUNNER_TEMP/dotmint-bin/gitleaks" git --redact=100 --no-banner --log-opts="--all" "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/dotmint-bin/gitleaks" git --redact=100 --ignore-gitleaks-allow --no-banner --log-opts="--all" "$GITHUB_WORKSPACE"
           echo "$RUNNER_TEMP/dotmint-bin" >> "$GITHUB_PATH"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Check pinned releases for security advisories
+        run: python tools/check_dependencies.py
       - name: Install verified build dependencies
         run: |
-          python -m pip install --only-binary=:all: --require-hashes -r .github/pages-requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes -r .github/requirements.txt
           if command -v google-chrome >/dev/null; then
             echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
           else
             python -m playwright install --only-shell chromium
           fi
+      - name: Inspect commit identities and messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Skip the synthetic PR merge commit. Scan the full tip on initial
+          # pushes, manual runs and force pushes without a reachable base.
+          range="$TIP"
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$TIP"
+          fi
+          python tools/check_commit.py --history "$range"
       - name: Build and scan the offline edition
         run: |
           python tools/build_public.py
@@ -64,7 +78,7 @@ jobs:
           python -m unittest discover -s tests -v
           python tools/check_public_browser.py dist/public/index.html
           python tools/check_public.py
-          "$RUNNER_TEMP/dotmint-bin/gitleaks" dir --redact=100 --no-banner dist/public
+          "$RUNNER_TEMP/dotmint-bin/gitleaks" dir --redact=100 --ignore-gitleaks-allow --no-banner dist/public
           echo "$before  dist/public/index.html" | sha256sum --check --strict -
           echo "html_sha=$before" >> "$GITHUB_OUTPUT"
       - name: Detect the configured Pages source
@@ -115,6 +129,7 @@ jobs:
     permissions:
       contents: write
       pages: write
+      statuses: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -137,12 +152,32 @@ jobs:
             and (.tree[0].size == 0) and all(.tree[]; .type == "blob" and .mode == "100644")' tree.json >/dev/null
           previous=$(jq -r '.tree[1].sha' tree.json)
           test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          if [ "$(git hash-object checked.html)" != "$previous" ]; then
-            revision=$(jq -n --rawfile html checked.html --arg previous "$previous" --arg sha "${GITHUB_SHA:0:12}" \
-              '{branch:"gh-pages", message:("Publish tested editor " + $sha), sha:$previous,
-                content:($html | @base64)}' | gh api --method PUT "$repo/contents/index.html" --input - --jq .commit.sha)
+          expected_blob=$(git hash-object checked.html)
+          if [ "$expected_blob" != "$previous" ]; then
+            # Build the exact two-file tree first. The required status must be
+            # attached to this commit before advancing a protected gh-pages.
+            marker=$(jq -r '.tree[0].sha' tree.json)
+            jq -n --rawfile html checked.html --arg marker "$marker" \
+              '{tree:[{path:".nojekyll",mode:"100644",type:"blob",sha:$marker},
+                      {path:"index.html",mode:"100644",type:"blob",content:$html}]}' |
+              gh api --method POST "$repo/git/trees" --input - > candidate.json
+            jq -e --arg blob "$expected_blob" --arg marker "$marker" \
+              '(.truncated == false) and ([.tree[].path] == [".nojekyll","index.html"])
+               and (.tree[0].sha == $marker) and (.tree[1].sha == $blob)
+               and all(.tree[]; .type == "blob" and .mode == "100644")' candidate.json >/dev/null
+            tree=$(jq -er .sha candidate.json)
+            candidate=$(jq -n --arg tree "$tree" --arg parent "$revision" --arg sha "${GITHUB_SHA:0:12}" \
+              '{tree:$tree, parents:[$parent], message:("Publish tested editor " + $sha)}' |
+              gh api --method POST "$repo/git/commits" --input - --jq .sha)
+            gh api --method POST "$repo/statuses/$candidate" -f state=success -f context=dotmint-pages-artifact \
+              -f description="HTML matches the tested build" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+            test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+            test "$(gh api "$repo/git/ref/heads/gh-pages" --jq .object.sha)" = "$revision"
+            gh api --method PATCH "$repo/git/refs/heads/gh-pages" -f sha="$candidate" -F force=false --silent
+            revision=$candidate
           fi
-          # The Contents API can already have queued a build. Only request one
+          # The ref update can already have queued a build. Only request one
           # explicitly if this revision is still missing or a build failed.
           for delay in 0 2 5; do
             sleep "$delay"

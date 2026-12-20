@@ -357,7 +357,64 @@ class StudioTests(unittest.TestCase):
             p.set_viewport_size({"width": width, "height": 768})
             self.assertEqual(p.evaluate("document.body.scrollWidth"), width)
 
+    def test_game_zip_scopes_edits_to_each_clip_and_preserves_project(self):
+        from zipfile import ZipFile
+        p = self.page
+        p.click("#motion-tab")
+        config = p.evaluate("motionEngine.preset()")
+        edits = config["edits"] = {
+            "knight/combo/10": {"ms": 310, "box": [50, 39, 12, 8]},
+            "knight/combo/53": {"ms": 220},
+            "knight/idle/0": {"ms": 680},
+            "skeleton/combo/10": {"ms": 470},
+        }
+
+        def load_combo(data):
+            p.click('#motion-list [data-value="idle"]')
+            p.set_input_files("#rig-file", {
+                "name": "clip.motion.json", "mimeType": "application/json", "buffer": data,
+            })
+            p.wait_for_selector('#motion-list [data-value="combo"][aria-pressed="true"]')
+            p.click("#hit-links button:first-child")
+            self.assertEqual(p.inner_text("#frame-time"), "310 ms")
+
+        load_combo(json.dumps({"version": 2, "config": config}).encode())
+        p.click("#rig-export")
+        with ZipFile(self.workshop_download("pack-one")) as archive:
+            clip = archive.read("knight-sword-combo.motion.json")
+            self.assertEqual(json.loads(clip)["config"]["edits"],
+                             {k: v for k, v in edits.items() if k.startswith("knight/combo/")})
+
+        # A batch can span characters or actions. Each folder is independent.
+        for mode in ("looks", "moves"):
+            p.click("#batch-open")
+            p.select_option("#batch-mode", mode)
+            if mode == "looks":
+                p.fill("#quantity", "3")
+            with ZipFile(self.workshop_download("run-batch")) as archive:
+                jobs = json.loads(archive.read("manifest.json"))["animations"]
+                seen = set()
+                for job in jobs:
+                    saved = json.loads(archive.read(job["motion"]))["config"]
+                    prefix = f"{saved['skin']}/{saved['motion']}/"
+                    seen.add(prefix)
+                    self.assertEqual(saved["edits"],
+                                     {k: v for k, v in edits.items() if k.startswith(prefix)})
+                self.assertIn("skeleton/combo/" if mode == "looks" else "knight/idle/", seen)
+
+        p.click("#rig-export")
+        project = self.workshop_download("save-motion").read_bytes()
+        self.assertEqual(json.loads(project)["config"], config)
+        load_combo(clip)
+        p.click("#rig-export")
+        self.assertEqual(json.loads(self.workshop_download("save-motion").read_bytes()),
+                         json.loads(clip))
+        load_combo(project)
+        p.click('#roster [data-value="skeleton"]')
+        self.assertEqual(p.inner_text("#frame-time"), "470 ms")
+
     def test_signature_rigs_and_legacy_upgrade(self):
+        from zipfile import ZipFile
         p = self.page
         p.click("#motion-tab")
         self.assertEqual(p.locator("#strip button").count(), 28)
@@ -383,7 +440,7 @@ class StudioTests(unittest.TestCase):
         p.keyboard.press("Escape")
         config = p.evaluate("motionEngine.preset()")
         del config["model"]
-        config["edits"] = {"combo/10": {"ms": 230}}
+        config["edits"] = {"combo/10": {"ms": 230}, "walk/1": {"ms": 160}}
         legacy = {"name":"old.motion.json", "mimeType":"application/json",
                   "buffer":json.dumps({"version":1, "config":config}).encode()}
         p.set_input_files("#rig-file", legacy)
@@ -392,6 +449,14 @@ class StudioTests(unittest.TestCase):
         self.assertTrue(pin.is_hidden())
         p.click("#hit-links button:first-child")
         self.assertEqual(p.inner_text("#frame-time"), "230 ms")
+        p.click("#rig-export")
+        with ZipFile(self.workshop_download("pack-one")) as archive:
+            clip = json.loads(archive.read("knight-sword-combo.motion.json"))
+            self.assertEqual(clip["version"], 1)
+            self.assertEqual(clip["config"]["edits"], {"combo/10": {"ms": 230}})
+        p.click("#rig-export")
+        project = json.loads(self.workshop_download("save-motion").read_bytes())
+        self.assertEqual(project["config"]["edits"], config["edits"])
         p.click("#upgrade")
         self.assertTrue(pin.is_visible())
         self.assertEqual(p.inner_text("#frame-time"), "230 ms")

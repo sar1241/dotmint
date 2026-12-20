@@ -44,13 +44,24 @@ def check_editors(page):
     reject_invalid(page, "#rig-file")
     expect(combo).to_have_attribute("aria-pressed", "true")
 
+    page.click("#pose-mode")
+    page.click('#motion-list [data-value="idle"]')
+    page.fill("#hold", "610")
+    page.press("#hold", "Tab")
+    combo.click()
+    page.click("#hit-links button:first-child")
+    page.fill("#hold", "310")
+    page.press("#hold", "Tab")
+    page.click("#pose-mode")
     with ZipFile(download(page, "#rig-export", "#pack-one")) as archive:
         assert archive.testzip() is None, "Corrupt game ZIP"
         names = archive.namelist()
         assert len(names) == len(set(names)), "Duplicate ZIP paths"
         assert all("/" not in n and "\\" not in n and ":" not in n for n in names), names
         motion = archive.read(next(n for n in names if n.endswith(".motion.json")))
-        assert len(json.loads(motion)["hits"]) == 3, "Expected a three-hit combo"
+        clip = json.loads(motion)
+        assert len(clip["hits"]) == 3, "Expected a three-hit combo"
+        assert clip["config"]["edits"] == {"knight/combo/10": {"ms": 310}}
         with archive.open(next(n for n in names if n.endswith(".png"))) as png:
             with Image.open(png) as sheet:
                 assert sheet.format == "PNG"
@@ -58,6 +69,8 @@ def check_editors(page):
     page.click('#motion-list [data-value="idle"]')
     upload(page, "#rig-file", motion)
     expect(combo).to_have_attribute("aria-pressed", "true")
+    page.click("#hit-links button:first-child")
+    expect(page.locator("#frame-time")).to_have_text("310 ms")
 
     page.click("#pixel-tab")
     expect(page.locator("#ai-mode")).to_have_count(0)

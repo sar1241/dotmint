@@ -1,7 +1,18 @@
-// Standalone motion downloads and archives share exactly the same source file.
+// A standalone project retains edits for every character and action.
 function motionJSON(rig) {
   const text = JSON.stringify({version: rig.skeleton ? 2 : 1, ...rig}, null, 2) + "\n";
   return new Blob([text], {type: "application/json"});
+}
+
+// Game archives are shareable. Include only the edits that rendered this clip.
+function clipMotionJSON(rig, frameCount) {
+  const {config} = rig;
+  const edits = {};
+  for (let i = 0; i < frameCount; i++) {
+    const key = motionEngine.frameKey(config, i);
+    if (Object.hasOwn(config.edits, key)) edits[key] = config.edits[key];
+  }
+  return motionJSON({...rig, config: {...config, edits}});
 }
 
 function portableName(name) {
@@ -57,7 +68,7 @@ duration은 각 장의 재생 시간(ms)입니다. meta.dotmint.pivotNormalizedT
 ${motion ? `
 meta.dotmint.hits의 index는 0부터 시작하는 프레임 번호, timeMs는 해당 프레임의 시작 시각(ms)입니다.
 판정 영역과 sockets의 [x, y, angle] 좌표는 시트 전체가 아닌 각 프레임의 왼쪽 위를 기준으로 합니다.
-.motion.json에는 모션 설정과 원본 기준점, 판정 영역, 소켓이 들어 있습니다.
+.motion.json에는 이 동작의 설정과 편집값, 원본 기준점, 판정 영역, 소켓이 들어 있습니다.
 골격 버전 2의 skeleton.joints에는 각 프레임의 관절 좌표가 픽셀 단위로 들어 있습니다.
 
 Godot 4에서는 .tres를 PNG 옆에 두고 AnimatedSprite2D의 Sprite Frames에 연결하세요.
@@ -65,6 +76,9 @@ Centered를 끄고 Offset에 .motion.json의 pivot 값을 부호를 바꿔 입�
 예를 들어 pivot이 [24, 44]이면 Offset은 (-24, -44)입니다.
 ` : ""}
 도트 그림을 다시 편집하려면 Dotmint의 열기에서 .sprite.json을 선택하세요.
+
+Dotmint가 제공하는 기본 그림과 동작은 CC0 1.0으로 출처 표시 없이 상업적으로 사용할 수 있습니다.
+사용자가 직접 만든 부분이나 외부에서 불러온 자료에는 CC0가 자동 적용되지 않습니다.
 `;
 }
 
@@ -130,7 +144,7 @@ async function addGameAnimation(zip, doc, rig, folder, signal) {
     entry.godot = base + ".tres";
     zip.add(entry.godot, godotFrames(doc, rig, columns));
   }
-  const motion = rig && motionJSON(rig);
+  const motion = rig && clipMotionJSON(rig, count);
   const png = await new Promise(resolve => sheet.toBlob(resolve, "image/png"));
   sheet.width = sheet.height = 0;
   signal?.throwIfAborted();

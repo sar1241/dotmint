@@ -47,6 +47,12 @@ def bundle(*, public=False):
         return select_target(text, public=public)
 
     html = source("index.html")
+    # Standalone downloads and Pages include the software license without
+    # making another request or bundling the rest of the repository.
+    notice = (ROOT / "LICENSE").read_text("utf8").strip()
+    if "--" in notice or "<" in notice or not notice.startswith("MIT License\n"):
+        raise ValueError("Invalid software license notice")
+    html = html.replace("</head>", f"<!--\n{notice}\n-->\n</head>", 1)
     css = source("studio.css")
     html = html.replace('<link rel="stylesheet" href="studio.css">', f"<style>\n{css}</style>")
 
