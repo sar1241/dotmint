@@ -33,7 +33,7 @@ class BrowserGIFTests(unittest.TestCase):
         )
         colors = {k: ImageColor.getcolor(v, "RGBA") for k, v in palette.items()}
         colors["."] = (0, 0, 0, 0)
-        with Image.open(io.BytesIO(result)) as gif:
+        with Image.open(io.BytesIO(result), formats=["GIF"]) as gif:
             self.assertEqual(gif.format, "GIF")
             self.assertEqual(gif.info["loop"], 0)
             self.assertEqual(gif.n_frames, len(frames))

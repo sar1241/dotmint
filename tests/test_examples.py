@@ -22,7 +22,7 @@ class DemoTests(unittest.TestCase):
                 data = json.loads(path.read_text())
                 keys = {k: ImageColor.getcolor(v, "RGBA") for k, v in data["palette"].items()}
                 keys["."] = (0, 0, 0, 0)
-                with Image.open(ROOT / "examples" / (path.stem + ".gif")) as gif:
+                with Image.open(ROOT / "examples" / (path.stem + ".gif"), formats=["GIF"]) as gif:
                     self.assertEqual(gif.n_frames, len(data["frames"]))
                     self.assertEqual(gif.info["loop"], 0)
                     for i, frame in enumerate(data["frames"]):

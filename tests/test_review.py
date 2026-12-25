@@ -30,7 +30,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr)
             sheet = out / "sample-review.png"
             self.assertEqual(list(out.iterdir()), [sheet])
-            with Image.open(sheet) as image:
+            with Image.open(sheet, formats=["PNG"]) as image:
                 self.assertEqual(image.format, "PNG")
                 image.load()
             return run.stdout
