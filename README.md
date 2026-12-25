@@ -239,6 +239,7 @@ GitHub 웹 편집, 훅을 설치하지 않은 복제본, `--no-verify`로 훅을
 ### 의존성과 저장소 보호
 
 - [Dependabot](.github/dependabot.yml)이 매주 GitHub Actions와 두 Python 의존성 목록의 업데이트 PR을 확인합니다. [별도 보안 검사](.github/workflows/dependencies.yml)는 매일 한국 시간 12시 23분에 실행하도록 예약되어 있습니다. 배포 전에도 PyPI의 보안 공지, 배포 철회, 고정된 해시를 검사합니다. 직접 의존성을 추가할 때는 [검사 대상](tools/check_dependencies.py)도 갱신하세요.
+- Pillow 13.0.0의 [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)는 특정 `ImageMath` 연산과 관련됩니다. 공개 편집기는 Pillow를 사용하지 않습니다. Python 도구의 이미지 검사는 PNG와 GIF 중 예상한 형식만 허용합니다. Git에 등록된 Python 코드에 해당 모듈의 직접 참조가 없고 이 공지만 유효한 동안 한시적으로 경고를 표시합니다. 새 버전이 나오거나 한국 시간 2027년 1월 15일 0시가 되면 예외가 종료됩니다. 버전이나 코드를 검증할 수 없어도 검사를 통과하지 못합니다. 수정판이 출시되면 두 `requirements.txt`와 빌드용 해시를 함께 갱신하고 예외를 삭제하세요.
 - [저장소 관리 설정](.github/rulesets)은 GitHub에 한 번 적용해야 합니다. `main`에는 PR과 최신 `check` 성공이 필요하며, `gh-pages`에는 검사한 HTML과 일치할 때 발행하는 `dotmint-pages-artifact` 성공 상태가 필요합니다. 두 브랜치 모두 삭제와 강제 푸시를 제한합니다.
 - 원본 저장소 관리자는 최초 배포 성공 후 관리 권한으로 인증된 GitHub CLI 환경에서 `python3 tools/configure_github.py --apply`로 Dependabot 알림과 브랜치 규칙을 활성화할 수 있습니다. 기존 규칙 세트는 덮어쓰지 않습니다. `--apply` 없이 실행하면 상태만 확인합니다. 이 명령은 `sar1241/dotmint` 전용입니다. 일반 사용자는 실행할 필요가 없습니다.
 

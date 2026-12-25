@@ -95,7 +95,7 @@ def check_editors(page):
         assert len(clip["hits"]) == 3, "Expected a three-hit combo"
         assert clip["config"]["edits"] == {"knight/combo/10": {"ms": 310}}
         with archive.open(next(n for n in names if n.endswith(".png"))) as png:
-            with Image.open(png) as sheet:
+            with Image.open(png, formats=["PNG"]) as sheet:
                 assert sheet.format == "PNG"
                 sheet.verify()
     page.click('#motion-list [data-value="idle"]')
@@ -121,7 +121,7 @@ def check_editors(page):
     page.fill("#brief", "기사가 도깨비에게 3단 콤보 공격")
     page.click("#generate")
     expect(page.locator("#title")).to_have_text("duel")
-    with Image.open(download(page, "#export", '[data-save="gif"]')) as gif:
+    with Image.open(download(page, "#export", '[data-save="gif"]'), formats=["GIF"]) as gif:
         assert gif.format == "GIF" and gif.is_animated
         gif.seek(gif.n_frames - 1)
         gif.load()

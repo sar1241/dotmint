@@ -58,7 +58,7 @@ class EngineExportTests(unittest.TestCase):
         self.assertEqual(data["sockets"], meta["sockets"])
         self.assertEqual(data["hits"], [{**meta["hits"][0], "timeMs": sum(self.times[:8])}])
         self.assertEqual((data["action"], data["pivot"], data["loop"]), ("combo", [1, 3], False))
-        with Image.open(io.BytesIO(files.read("moth.png"))) as sheet:
+        with Image.open(io.BytesIO(files.read("moth.png")), formats=["PNG"]) as sheet:
             self.assertEqual(sheet.size, (32, 8))
             self.assertEqual(sheet.getpixel((3, 5)), (68, 204, 170, 255))
             self.assertEqual(sheet.getpixel((31, 7))[3], 0)

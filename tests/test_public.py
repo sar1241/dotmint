@@ -47,6 +47,18 @@ class PublicBuildTests(unittest.TestCase):
                 scan(sample)
             self.assertNotIn(sample, str(caught.exception))
 
+    def test_reject_mislabeled_images_before_decoding(self):
+        for fmt in ("PNG", "GIF", "TIFF"):
+            buf = io.BytesIO()
+            Image.new("RGB", (2, 2)).save(buf, fmt)
+            for ext in ("png", "gif"):
+                with self.subTest(fmt=fmt, ext=ext):
+                    if fmt == ext.upper():
+                        check_contents("sprite." + ext, buf.getvalue())
+                    else:
+                        with self.assertRaises(OSError):
+                            check_contents("sprite." + ext, buf.getvalue())
+
     def test_metadata_on_a_later_gif_frame(self):
         buf = io.BytesIO()
         frames = [Image.new("RGB", (2, 2), color) for color in ("red", "blue")]

@@ -74,7 +74,7 @@ class StudioTests(unittest.TestCase):
             p.locator(".sample").nth(i).click()
             doc = json.loads((SAMPLES / (name + ".json")).read_text())
             self.assertEqual(doc, json.loads(self.save("json").read_text()))
-            with Image.open(self.save("gif")) as gif:
+            with Image.open(self.save("gif"), formats=["GIF"]) as gif:
                 self.assertEqual(gif.size, (192, 192))
                 self.assertEqual(gif.n_frames, 8)
                 for j, f in enumerate(doc["frames"]):
@@ -110,12 +110,12 @@ class StudioTests(unittest.TestCase):
         p.press("#ms", "Enter")
         p.click("#onion")
         p.click("#grid")
-        with Image.open(self.save("sheet")) as img:
+        with Image.open(self.save("sheet"), formats=["PNG"]) as img:
             self.assertEqual((16, 4), img.size)
             self.assertEqual(img.getpixel((0, 0)), (250, 68, 52, 255))
             for x in range(8, 16):
                 self.assertEqual(img.getpixel((x, 0))[3], 0)
-        with Image.open(self.save("frame")) as img:
+        with Image.open(self.save("frame"), formats=["PNG"]) as img:
             self.assertEqual((8, 4), img.size)
             self.assertEqual(img.getpixel((0, 0))[3], 0)
         path = self.save("json")
@@ -164,7 +164,7 @@ class StudioTests(unittest.TestCase):
             self.assertIsNone(files.testzip())
             atlas = json.loads(files.read("duel.json"))
             self.assertEqual(json.loads(files.read("duel.sprite.json")), doc)
-            with Image.open(io.BytesIO(files.read("duel.png"))) as image:
+            with Image.open(io.BytesIO(files.read("duel.png")), formats=["PNG"]) as image:
                 self.assertEqual(image.size, (896, 576))
                 for info, frame in zip(atlas["frames"], doc["frames"], strict=True):
                     self.assertEqual(info["duration"], frame["ms"])

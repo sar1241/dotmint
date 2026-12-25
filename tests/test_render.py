@@ -62,8 +62,8 @@ class RenderTests(unittest.TestCase):
         self.assertEqual((meta["width"], meta["height"]), (9, 4))
         self.assertEqual(meta["duration_ms"], 5230)
         self.assertEqual(len(meta["frames"]), 4)
-        with (Image.open(self.out / meta["sheet"]) as sheet,
-              Image.open(self.out / "spark.gif") as gif):
+        with (Image.open(self.out / meta["sheet"], formats=["PNG"]) as sheet,
+              Image.open(self.out / "spark.gif", formats=["GIF"]) as gif):
             self.assertEqual(sheet.size, (9, 4))
             self.assertIsNone(sheet.crop((3, 2, 9, 4)).getbbox())
             self.assertEqual(gif.size, (15, 10))
@@ -80,7 +80,7 @@ class RenderTests(unittest.TestCase):
                 expected = Image.new("RGBA", (3, 2))
                 expected.putdata([rgba[key] for row in frame["rows"] for key in row])
                 self.assertEqual(sheet.crop((x, y, x + 3, y + 2)), expected)
-                with Image.open(self.out / rect["file"]) as png:
+                with Image.open(self.out / rect["file"], formats=["PNG"]) as png:
                     self.assertEqual((png.mode, png.size), ("RGBA", expected.size))
                     self.assertEqual(png.tobytes(), expected.tobytes())
                 gif.seek(i)
@@ -95,7 +95,7 @@ class RenderTests(unittest.TestCase):
         result = self.cli("--out", self.out)
         self.assertIn("spark-03.png", result.stderr)
         self.assertEqual(len(self.metadata()["frames"]), 1)
-        with Image.open(self.out / "spark.gif") as gif:
+        with Image.open(self.out / "spark.gif", formats=["GIF"]) as gif:
             self.assertEqual((gif.n_frames, gif.size), (1, (24, 16)))
 
     def test_output_guards(self):

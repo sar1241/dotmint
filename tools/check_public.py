@@ -50,8 +50,9 @@ def scan(text, *, offline=True):
             require(not re.search(pattern, text), f"Review required: {label}")
 
 
-def check_image(stream):
-    with Image.open(stream, formats=["PNG", "GIF"]) as image:
+def check_image(stream, expected_format):
+    # Restrict decoders before Pillow examines any untrusted image data.
+    with Image.open(stream, formats=[expected_format]) as image:
         for frame in ImageSequence.Iterator(image):
             frame.load()
             require(not frame.getexif() and not getattr(frame, "text", {}) and
@@ -65,8 +66,9 @@ def check_path(name):
 
 
 def check_contents(name, data):
-    if Path(name).suffix.lower() in {".png", ".gif"}:
-        check_image(io.BytesIO(data))
+    suffix = Path(name).suffix.lower()
+    if suffix in {".png", ".gif"}:
+        check_image(io.BytesIO(data), suffix[1:].upper())
     else:
         require(b"\0" not in data, "Unsupported binary content")
         scan(data.decode("utf8"), offline=False)
@@ -154,7 +156,7 @@ def check_html(html):
     prefix = "data:image/png;base64,"
     for value in embedded(scripts, "rigStages"):
         require(value.startswith(prefix), "Expected an embedded PNG")
-        check_image(io.BytesIO(base64.b64decode(value[len(prefix):], validate=True)))
+        check_image(io.BytesIO(base64.b64decode(value[len(prefix):], validate=True)), "PNG")
 
 
 def check_release(directory):
